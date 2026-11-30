@@ -27,7 +27,7 @@
 // (0x23) between 0.6 and 1.05 V while enabled and its enable bit in EN_CTRL (0x06).
 // A disabled M1 can restore its low boot voltage code. I2C5 is shared with swhid
 // through a named synchronization event.
-#include <ntddk.h>
+#include <ntifs.h>
 #include <batclass.h>
 
 // Exported by ntoskrnl.lib but not declared in the WDK headers.
