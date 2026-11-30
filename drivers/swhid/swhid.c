@@ -17,6 +17,7 @@
 // Services\swhid\Parameters\RtcOffset; at every start the system time is set to RTC + offset.
 // The RTC itself is never written (Horizon uses it).
 #define TOUCHREAD_CORE_ONLY
+#include <ntifs.h>
 #include "../touchread/touchread.c"
 #include <hidport.h>
 
