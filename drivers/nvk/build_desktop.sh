@@ -7,6 +7,8 @@
 #   umd/   tgd3d, the Direct3D 10/11 user-mode driver on Vulkan (build_tgd3d.py); CPUSYNC=1 (default)
 #          builds the CPU-sync control mode, CPUSYNC=0 the GPU-bridge mode
 # GPU_KHZ=460800 builds the low-power fixed GPU clock (default 729600).
+# OLED_STEP_LOG_FIX=1 applies Tsunami714a's opt-in step.log patch to MESA_TGD3D
+# before building. It leaves trees without the OLED file tracer unchanged.
 #
 #   drivers/nvk/build_desktop.sh TOOLCHAIN_DIR MESA_TGD3D OUT_DIR [N]
 #
@@ -16,6 +18,9 @@ set -euo pipefail
 T="$(cd "$1" && pwd)"; MESA="$(cd "$2" && pwd)"; mkdir -p "$3"; OUT="$(cd "$3" && pwd)"
 N="${4:-201}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ "${OLED_STEP_LOG_FIX:-0}" = 1 ]; then
+    bash "$HERE/prepare_oled_trace.sh" "$MESA"
+fi
 docker run --rm -v "$T:$T" -v "$OUT:/out" -v "$HERE:/nvk:ro" -e T="$T" -e MESA="$MESA" -e N="$N" \
     -e JOBS="${JOBS:-6}" -e SKIP_KMD="${SKIP_KMD:-0}" -e SKIP_ICD="${SKIP_ICD:-0}" \
     -e SKIP_UMD="${SKIP_UMD:-0}" -e GPU_KHZ="${GPU_KHZ:-729600}" -e CPUSYNC="${CPUSYNC:-1}" switch-wp-nvk bash -c '

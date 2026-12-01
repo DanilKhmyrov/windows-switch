@@ -476,6 +476,15 @@ Notes from getting it to work:
 
 ## GPU (experimental, Windows 11)
 
+**OLED follow-up — adapted and measured by [Tsunami714a](https://github.com/Tsunami714a),
+December 1, 2026:** the supplied report describes a smooth GPU desktop after
+making synchronous `step.log` tracing opt-in. In its same-console A/B probe,
+D3D11 device creation fell from 13374 ms to 227 ms; hardware FL11_0 and Clear
+readback succeeded. This repository provides the narrow tracing patch as an
+explicit build-preparation option and retains the existing boot-permit policy.
+The earlier failures below remain historical observations, not erased results.
+[Source attribution, integration instructions and validation limits](docs/tsunami-oled-desktop-20261201.md).
+
 **Companion-project update (Switch Lite, 2026-11-27):** PAL4 now reaches a game
 scene and Warcraft III reaches a map through Mesa NVK; the owner's photo shows
 approximately 12 FPS. Frame rates still need optimization and PAL4 audio is
@@ -511,7 +520,10 @@ Confirmed on the console (Switch OLED): the driver starts with Code 0 and powers
 
 The second run ended with an error only because, while powering down, the driver tried to restore
 an M1 voltage code of `0x10` (0.33 V) it had read; the bridge refused it as outside 0.6–1.05 V. The
-rail itself was switched off.
+rail itself was switched off. The bridge repair now permits restoring this saved
+low code while M1 is disabled, while still refusing to enable M1 outside the
+existing voltage range. This repair has not been requalified on this OLED.
+[Bridge and tracing follow-up](docs/tsunami-oled-desktop-20261201.md).
 
 **First Vulkan draw (2026-11-13).** Their Mesa NVK Vulkan driver, built for Windows ARM64 with
 `drivers/nvk/build.sh` (Docker: Mesa host tools, NVK ICD, Khronos loader, their `vk-triangle`),
