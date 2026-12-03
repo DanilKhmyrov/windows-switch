@@ -267,7 +267,8 @@ static VOID I2c5LockOpen(VOID)
 {
     UNICODE_STRING name;
 
-    RtlInitUnicodeString(&name, L"\\BaseNamedObjects\\SwitchWoaI2c5");
+    // Same event as swbatt; \KernelObjects exists from kernel start (\BaseNamedObjects does not).
+    RtlInitUnicodeString(&name, L"\\KernelObjects\\SwitchWoaI2c5");
     g_i2c5Lock = IoCreateSynchronizationEvent(&name, &g_i2c5LockHandle);
 }
 
@@ -287,8 +288,9 @@ static BOOLEAN P5Xfer(UCHAR addr, BOOLEAN read, ULONG *data, ULONG size)
     BOOLEAN ok;
 
     timeout.QuadPart = -10000LL * 200;
-    if (g_i2c5Lock == NULL ||
-            KeWaitForSingleObject(g_i2c5Lock, Executive, KernelMode, FALSE, &timeout) != STATUS_SUCCESS)
+    if (g_i2c5Lock == NULL)
+        return P5XferRaw(addr, read, data, size);       // no event: unlocked, as before
+    if (KeWaitForSingleObject(g_i2c5Lock, Executive, KernelMode, FALSE, &timeout) != STATUS_SUCCESS)
         return FALSE;
     ok = P5XferRaw(addr, read, data, size);
     KeSetEvent(g_i2c5Lock, IO_NO_INCREMENT, FALSE);

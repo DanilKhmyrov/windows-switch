@@ -695,12 +695,13 @@ static volatile LONG g_gpuReport[4];        // GPU driver reports: kHz, uV, stat
 
 // Hold the shared bus across each complete bridge request, including the
 // M1 state check and write. Only the successful waiter may release the event.
+// Without the event (it could not be created) the bridge works unlocked, as before.
 static BOOLEAN I2c5Lock(VOID)
 {
     LARGE_INTEGER timeout;
 
     if (g_i2c5Lock == NULL)
-        return FALSE;
+        return TRUE;
     timeout.QuadPart = -10000LL * 200;
     return KeWaitForSingleObject(g_i2c5Lock, Executive, KernelMode, FALSE, &timeout) == STATUS_SUCCESS;
 }
@@ -922,7 +923,7 @@ static NTSTATUS BridgeRequestLocked(BRIDGE_REQUEST *r)
 static NTSTATUS BridgeRequest(BRIDGE_REQUEST *r)
 {
     NTSTATUS status;
-    if (g_i2c5 == NULL || g_i2c5Lock == NULL)
+    if (g_i2c5 == NULL)
         return STATUS_DEVICE_NOT_READY;
     if (!I2c5Lock())
         return STATUS_IO_TIMEOUT;
@@ -964,12 +965,17 @@ static VOID BridgeStart(PDRIVER_OBJECT driver)
     UNICODE_STRING name, lockName;
     PHYSICAL_ADDRESS address;
 
-    RtlInitUnicodeString(&lockName, L"\\BaseNamedObjects\\SwitchWoaI2c5");
+    // \KernelObjects exists from kernel start; \BaseNamedObjects only appears once the
+    // session manager runs, after both drivers have started, so the event was never
+    // created there and the bridge device was not either (2026-12-03).
+    RtlInitUnicodeString(&lockName, L"\\KernelObjects\\SwitchWoaI2c5");
     g_i2c5Lock = IoCreateSynchronizationEvent(&lockName, &g_i2c5LockHandle);
+    if (g_i2c5Lock == NULL)
+        LogText("bridge: no i2c5 lock event, running unlocked\r\n");
     address.QuadPart = I2C5_PHYS;
     g_i2c5 = MmMapIoSpace(address, 0x100, MmNonCached);
     RtlInitUnicodeString(&name, L"\\Device\\SwitchBacklight");
-    if (g_i2c5 == NULL || g_i2c5Lock == NULL || !NT_SUCCESS(IoCreateDevice(driver, 0, &name, FILE_DEVICE_UNKNOWN,
+    if (g_i2c5 == NULL || !NT_SUCCESS(IoCreateDevice(driver, 0, &name, FILE_DEVICE_UNKNOWN,
             FILE_DEVICE_SECURE_OPEN, FALSE, &g_bridge)))
         g_bridge = NULL;
     else

@@ -67,7 +67,7 @@ static void MmUnmapIoSpace(void *p,ULONG size) {(void)p;(void)size;}
 '''
 tests = r'''
 static BOOLEAN P5Xfer(UCHAR addr, BOOLEAN read, ULONG *data, ULONG size) {
-    assert(held); ++accesses;
+    assert(held || g_i2c5Lock==NULL); ++accesses;
     if(addr!=0x33) return false;
     if(read) {
         assert(size==1); if((int)pointer==read_failure)return false;
@@ -108,8 +108,9 @@ int main(void) {
     assert(request(GPU_PMIC_M1_VOUT,1,110)==STATUS_SUCCESS);
     assert(request(GPU_PMIC_EN_CTRL,1,0x55)==STATUS_SUCCESS && regs[GPU_PMIC_EN_CTRL]==0x55);
     g_i2c5Lock=NULL;calls=accesses;
-    assert(request(GPU_PMIC_M1_VOUT,1,110)==STATUS_DEVICE_NOT_READY && accesses==calls);
-    puts("PASS: production SwBatt restore, M1 enable admission, shared I2C lock and read-failure paths (host model)");
+    // No lock event (it could not be created): the bridge still serves, unlocked.
+    assert(request(GPU_PMIC_M1_VOUT,1,110)==STATUS_SUCCESS && accesses>calls && !held);
+    puts("PASS: production SwBatt restore, M1 enable admission, shared I2C lock, unlocked fallback and read-failure paths (host model)");
     return 0;
 }
 '''
@@ -129,7 +130,7 @@ b = hid.index('static BOOLEAN P5XferRaw(UCHAR', a)
 hid_test = r'''
 static PKEVENT g_i2c5Lock;
 static BOOLEAN P5XferRaw(UCHAR addr, BOOLEAN read, ULONG *data, ULONG size) {
-    (void)addr;(void)read;(void)data;(void)size;assert(held);++accesses;return true;
+    (void)addr;(void)read;(void)data;(void)size;assert(held || g_i2c5Lock==NULL);++accesses;return true;
 }
 '''
 hid_main = r'''
@@ -140,8 +141,9 @@ int main(void) {
     timeout_wait=false;
     assert(P5Xfer(0x3c,false,&data,1) && accesses==1 && unlocks==1 && !held);
     g_i2c5Lock=NULL;
-    assert(!P5Xfer(0x3c,false,&data,1) && accesses==1 && unlocks==1);
-    puts("PASS: Swhid bus ownership after timeout and missing event (host model)");
+    // No event: the transfer runs unlocked (as before the lock existed), touching no event.
+    assert(P5Xfer(0x3c,false,&data,1) && accesses==2 && unlocks==1);
+    puts("PASS: Swhid bus ownership after timeout, unlocked fallback without the event (host model)");
     return 0;
 }
 '''
