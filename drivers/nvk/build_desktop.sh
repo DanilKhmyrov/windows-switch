@@ -22,6 +22,19 @@ docker run --rm -v "$T:$T" -v "$OUT:/out" -v "$HERE:/nvk:ro" -e T="$T" -e MESA="
 set -euo pipefail
 git config --global --add safe.directory "*"
 ln -sf "$(ls /opt/llvm-mingw/bin/clang-[0-9]* | head -1)" /usr/local/bin/clang-cl
+# build.py runs "git --no-lazy-fetch", which the container git 2.43 does not know: drop it.
+printf "#!/bin/sh\n[ \"\$1\" = --no-lazy-fetch ] && shift\nexec /usr/bin/git \"\$@\"\n" > /usr/local/bin/git
+chmod +x /usr/local/bin/git
+# build.py runs its host tests with -fsanitize=address,undefined; the container has no sanitizer
+# runtime, so the tests run without it.
+mkdir -p /opt/wrap
+cat > /opt/wrap/clang <<'"'"'EOF'"'"'
+#!/bin/bash
+a=(); for x in "$@"; do case "$x" in -fsanitize=*|-fno-sanitize-recover*) ;; *) a+=("$x");; esac; done
+exec /usr/lib/llvm-18/bin/clang "${a[@]}"
+EOF
+chmod +x /opt/wrap/clang
+export PATH=/opt/wrap:$PATH
 W=$T/wdk26100/pkg/c/Include/10.0.26100.0; S=$T/sdk26100/pkg/c/Include/10.0.26100.0
 FW=$T/nvidia-l4t-firmware/x/lib/firmware/tegra21x
 # Host tools for this tree.
@@ -45,7 +58,7 @@ fi
 if [ "${SKIP_ICD:-0}" != 1 ]; then
 rm -rf /out/icd
 python3 "$MESA/src/nouveau/vulkan/nvkmd/windows/build_icd.py" --mesa "$MESA" --out /out/icd \
-    --cross-file /nvk/windows-arm64.ini --cc aarch64-w64-mingw32-clang --clang-cl clang-cl \
+    --cross-file /nvk/windows-arm64.ini --cc /opt/llvm-mingw/bin/aarch64-w64-mingw32-clang --clang-cl clang-cl \
     --sdk-include "$S" --wdk-include "$W" >/out/icd.log 2>&1 || { grep -E "error|FAILED" /out/icd.log | grep -v rustfmt | head -20; exit 1; }
 cp /opt/llvm-mingw/aarch64-w64-mingw32/bin/libunwind.dll /out/icd/
 fi
