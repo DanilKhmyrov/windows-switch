@@ -42,7 +42,7 @@ typedef struct { int64_t QuadPart; } LARGE_INTEGER, PHYSICAL_ADDRESS;
 #define IO_NO_INCREMENT 0
 #define MmNonCached 0
 static ULONG regs[0x100], accesses, writes, unlocks;
-static ULONG pointer, pllp = 0x48000000;
+static ULONG pointer, pllp[64] = {[40] = 0x48000000};
 static int read_failure = -1;
 static BOOLEAN held, timeout_wait;
 static NTSTATUS KeWaitForSingleObject(void *event, int reason, int mode, bool alert, LARGE_INTEGER *due) {
@@ -61,7 +61,7 @@ static void KeDelayExecutionThread(int mode,bool alert,LARGE_INTEGER *due) {
     (void)mode;(void)alert;(void)due;assert(held);
 }
 static volatile ULONG *MmMapIoSpace(PHYSICAL_ADDRESS pa,ULONG size,int cache) {
-    (void)size;(void)cache;assert(pa.QuadPart==0x60006000);return &pllp;
+    (void)size;(void)cache;assert(pa.QuadPart==0x60006000);return pllp;
 }
 static void MmUnmapIoSpace(void *p,ULONG size) {(void)p;(void)size;}
 '''
