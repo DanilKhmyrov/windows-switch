@@ -48,8 +48,12 @@ fork's tree; without `--apply-patch` it works on a mesa-switch-woa checkout. Che
 `0ff52079` checkout it writes 602 files, applies the patch, and every tracked file of the vendored
 areas then compares byte for byte with upstream `6ce02936`; `--check` afterwards reports 0 differences.
 
-Not included: the unit and contract tests of tgd3d itself (`src/nouveau/tgd3d/tests`) and the other
-`tests` directories under `src`; NVIDIA's firmware (not redistributable); the Zink/d3d10umd path.
+The `tests` directories are included on purpose: `build_tgd3d.py` configures with `-Dbuild-tests=true` and builds
+`tgd3d-contracts.exe` and the other test executables, and the `meson.build` files of `src/util`, `src/vulkan/wsi`
+and `src/nouveau/tgd3d` list their files, so leaving them out breaks the Meson configure step.
+
+Not included: NVIDIA's firmware (not redistributable), `tegra-x1-wddm/docs`, and the Zink/d3d10umd path
+(only the one d3d10umd test source that tgd3d's tests list, `nvk_runtime.cpp`).
 
 Licenses: tgd3d, the NVK/Mesa parts and the Windows ICD keep Mesa's MIT terms. Parts of the KMD are
 GPL-2.0-only (T214 power code, the KMDF probe, the SwitchFan board code), and `core/gm20b_mmu.c` carries
