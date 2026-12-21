@@ -592,6 +592,8 @@ GPU first thing after logon, with the shell suspended for the first 10 s. Withou
 `run.flag` for one run) the entry stays on the basic display driver (the GPU device shows Code 43:
 the driver's start gate is closed). A hang needs a hard power-off; the next boot tries again.
 
+`drivers/tgd3d/` holds a source snapshot of the author's tgd3d (Direct3D 9/10/11 straight onto Vulkan/NVK, no DXVK) with an overlay script; see its [README](drivers/tgd3d/README.md).
+
 Do not rotate the display to landscape on the GPU desktop: the driver supports portrait only, and
 Windows saves the rotation, so every later switch ends on a black screen. To undo it, set `Rotation`
 back to 1 under `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Configuration\NOEDID_414F5753_*\00\00`
