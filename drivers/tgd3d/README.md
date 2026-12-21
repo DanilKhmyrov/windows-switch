@@ -29,28 +29,47 @@ it records Vulkan commands for the NVK ICD installed beside it, so no applicatio
 `subprojects/` has the dxbc-spirv wrap and the four SM3 patches it needs
 (`legacy-points`, `missing-color0`, `predicate-flow`, `semantic-components`).
 
-## What is not here
+## The rest of the tree it needs (`mesa/`)
 
-- The unit/contract tests (`src/nouveau/tgd3d/tests`, 1.8 MB) stay upstream.
-- The sources include headers from the rest of mesa-switch-woa (`nouveau/vulkan/nvkmd/windows`,
-  `nouveau/nvdec`, `util`, `tegra-x1-wddm/windows/nvdec_control.h`) and need the matching NVK ICD
-  and KMD. They cannot be built from this directory alone.
+tgd3d only builds and runs inside mesa-switch-woa, so the pieces it depends on are here too, as
+a snapshot of the same commit:
+
+- `mesa/new/`: files that exist only in the fork. The NVK Windows backend
+  (`src/nouveau/vulkan/nvkmd/windows`, with `build_icd.py`), `nvdec`, `nvk_tgd3d_state.*`, the Win32
+  disk cache and WSI headers, and the whole WDDM kernel driver and its build scripts
+  (`tegra-x1-wddm/{core,platform,windows,tools,tests,integration}`). The 37 MB of `tegra-x1-wddm/docs`
+  are left upstream.
+- `mesa/mesa-switch-to-woa.patch`: the fork's edits to 78 files it inherited from
+  [danfromtico/mesa-switch](https://github.com/danfromtico/mesa-switch) at `0ff52079` (NVK, the Vulkan
+  runtime and WSI, `meson.build`/`meson.options`). Zink, d3d10umd, docs and CI files are left out.
+
+`overlay.py MESA_SRC --apply-patch` turns a plain mesa-switch checkout at `0ff52079` into the
+fork's tree; without `--apply-patch` it works on a mesa-switch-woa checkout. Checked: from a clean
+`0ff52079` checkout it writes 602 files, applies the patch, and every tracked file of the vendored
+areas then compares byte for byte with upstream `6ce02936`; `--check` afterwards reports 0 differences.
+
+Not included: the unit and contract tests of tgd3d itself (`src/nouveau/tgd3d/tests`) and the other
+`tests` directories under `src`; NVIDIA's firmware (not redistributable); the Zink/d3d10umd path.
+
+Licenses: tgd3d, the NVK/Mesa parts and the Windows ICD keep Mesa's MIT terms. Parts of the KMD are
+GPL-2.0-only (T214 power code, the KMDF probe, the SwitchFan board code), and `core/gm20b_mmu.c` carries
+Red Hat's nouveau notice. They are in `mesa/new/tegra-x1-wddm/{LICENSE.md,LICENSES,NOTICE}` and the
+per-file SPDX lines; this repository is GPL-2.0 (`LICENSE`).
 
 ## Use
 
-    # 1. check out mesa-switch-woa (tgd3d-vulkan) and put this snapshot over it
-    drivers/tgd3d/overlay.py /path/to/mesa-switch-woa            # --check only compares
-    # 2. build with the author's script, as drivers/nvk/build_desktop.sh does
+    # 1. check out mesa-switch-woa (tgd3d-vulkan), or a plain mesa-switch at 0ff52079, then
+    drivers/tgd3d/overlay.py /path/to/checkout [--apply-patch]    # --check only compares
+    # 2. build with the author's scripts, as drivers/nvk/build_desktop.sh does
     python3 tegra-x1-wddm/tools/build_tgd3d.py --out OUT --cross-file drivers/nvk/windows-arm64.ini \
         --sdk-include SDK_INC --wdk-include WDK_INC          # add --cpu-sync-control for the CPU-sync mode
 
-`drivers/nvk/build_desktop.sh` already builds this UMD from a checkout, so after the overlay it
-builds the snapshot unchanged.
+`build.py` of the KMD checks with git that `0ff52079` is an ancestor of the checkout's HEAD, so use a
+real git checkout of mesa-switch, not an exported tree.
 
 ## Status
 
-Experimental. This snapshot was copied byte for byte and `overlay.py --check` reports no difference
-against upstream at the commit above. It has **not** been built or run here: the Windows ARM64 build
+Experimental. The snapshot was copied byte for byte (see the check above). It has **not** been built or run here: the Windows ARM64 build
 needs the WDK/SDK and the result needs a console. The README of the upstream directory
 (`src/nouveau/tgd3d/README.md`, in Chinese) lists the open items; among them the WDDM 2.0 UMD / DXGI
 1.4 MPO path fails native acceptance, and the cold-start hang is still open. Upstream describes this as
